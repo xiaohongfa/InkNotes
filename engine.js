@@ -297,6 +297,20 @@ function renderShowcase(canvas,doc,index,scale=1){
  const shade=ctx.createLinearGradient(0,0,o.width,o.height);shade.addColorStop(0,"rgba(255,251,235,.20)");shade.addColorStop(.42,"rgba(255,249,234,.04)");shade.addColorStop(1,"rgba(75,61,42,.09)");ctx.fillStyle=shade;ctx.fillRect(0,0,o.width,o.height);
  ctx.restore();paper.width=1;paper.height=1;return canvas;
 }
+// Original camera coordinates after a quarter turn. Each column samples
+// printed baselines at 80 px intervals, from x=350 through x=1070.
+const ruledRows=[
+ [79,147,213,283,352,422,492,562,632,702,770,839,907],
+ [78,146,213,283,352,422,493,563,633,702,771,839,907],
+ [76,145,212,282,352,423,493,563,633,703,772,841,908],
+ [76,144,212,282,353,423,493,563,633,703,772,841,908],
+ [77,146,213,284,354,424,494,563,633,702,771,838,905],
+ [77,146,214,284,354,424,494,563,632,701,769,836,902],
+ [80,149,216,286,356,425,494,562,631,698,766,832,898],
+ [83,151,218,287,356,425,494,562,630,698,764,831,896],
+ [83,151,218,288,357,426,495,563,631,698,765,832,897],
+ [79,148,216,287,357,426,495,564,633,701,768,835,901]
+];
 // A separate stream per physical page keeps navigation and export order irrelevant.
 function pageCamera(seed,index){
  const r=rng((seed^Math.imul(index+1,0x9e3779b1))>>>0),signed=()=>2*r()-1;
@@ -338,6 +352,64 @@ function ruledPhoto(canvas,doc,index,plate,scale){
  const W=950,H=1300,left=cam?cam.left:260;
  canvas.width=W*scale;canvas.height=H*scale;
  const c=canvas.getContext("2d",{alpha:false,willReadFrequently:true});
+ let curve;
+ if(plate){
+ const top=17;
+ const bg=document.createElement("canvas");bg.width=W;bg.height=944;
+ const b=bg.getContext("2d",{willReadFrequently:true});
+ b.save();b.translate(-left,961-top);b.rotate(-Math.PI/2);
+ // Keep the photographed spine and facing leaf at native focus.
+ b.drawImage(plate,0,0);b.restore();
+ // Sample light between printed rules. Interpolating the lighting independently
+ // keeps the photograph's binding and lets new rules follow the requested pitch.
+ const pixels=b.getImageData(0,0,W,944),data=pixels.data,original=data.slice();
+ curve=(x,row)=>{
+  const u=clamp((x-350)/80,0,9),i=Math.min(8,Math.floor(u));
+  return ruledRows[i][row]+(u-i)*(ruledRows[i+1][row]-ruledRows[i][row]);
+ };
+ for(let x=0;x<W;x++){
+  const X=x+left;
+  // Follow the seam while sampling unprinted paper. The median removes
+  // the original ruling without mixing the two sides of the binding.
+  if(X<331)for(let y=0;y<944&&X<331-y*.026;y++){
+   const k=4*(y*W+x),samples=[];
+   for(let dy=-18;dy<=18;dy+=2){
+    const yy=y+dy;
+    if(yy<0||yy>=944)continue;
+    const xx=Math.max(0,Math.round(x-dy*.026));
+    samples.push(4*(yy*W+xx));
+   }
+   samples.sort((a,b)=>original[a+1]-original[b+1]);
+   const mid=Math.floor(samples.length/2);
+   for(let ch=0;ch<3;ch++){
+    let total=0;
+    for(let n=mid-3;n<=mid+3;n++)total+=original[samples[n]+ch];
+    data[k+ch]=total/7;
+   }
+  }
+  if(X<295)continue;
+  const samples=[];
+  for(let row=0;row<=13;row++){
+   const y=row===0?27:row===13?923:Math.round((curve(X,row-1)+curve(X,row))*.5-top);
+   const k=4*(y*W+x);
+   const sample=[0,0,0];
+   const radius=Math.min(15,Math.max(0,X-327),W-1-x);
+   const n=Math.max(0,radius);
+   // Estimate right-page illumination only, away from the printed rules.
+   for(let dy=-7;dy<=7;dy++)for(let dx=-n;dx<=n;dx++)
+    for(let ch=0;ch<3;ch++)sample[ch]+=original[k+4*(dx+dy*W)+ch];
+   for(let ch=0;ch<3;ch++)sample[ch]/=15*(2*n+1);
+   samples.push(sample);
+  }
+  for(let y=0;y<944;y++){
+   if(X<331-y*.026)continue;
+   const u=clamp((y-27)/69,0,13),i=Math.min(12,Math.floor(u)),a=samples[i],d=samples[i+1];
+   for(let ch=0;ch<3;ch++)data[4*(y*W+x)+ch]=a[ch]+(d[ch]-a[ch])*(u-i);
+  }
+ }
+ b.putImageData(pixels,0,0);
+ c.scale(scale,scale);c.drawImage(bg,0,0,W,939,0,0,W,H);
+ }else{
  // Both leaves share a printed pitch. The binding casts a narrow shadow.
  c.scale(scale,scale);
  const paper=c.createLinearGradient(0,0,W,H);
@@ -348,11 +420,21 @@ function ruledPhoto(canvas,doc,index,plate,scale){
  for(const [t,color] of [[0,"#e7e3da"],[.35,"#d2cfc7"],[.49,"#ada99f"],[.50,"#918d84"],
    [.505,"#c0b6a4"],[.56,"rgba(151,132,98,.32)"],[1,"rgba(180,152,112,0)"]])fold.addColorStop(t,color);
  c.fillStyle=fold;c.fillRect(-110,0,218,H);c.restore();
+ }
  const layer=document.createElement("canvas");layer.width=W*2;layer.height=H*2;
  const pen=layer.getContext("2d",{willReadFrequently:true}),o={...doc.options,camera:true,paper:"plain"};
  const ratio=842/o.width;
  pen.scale(2*ratio,2*ratio);pen.translate((320-left)/ratio,0);
  const baseline=(x,y)=>{
+  if(plate){
+  const t=clamp((y-90)/(o.height-162),0,1)*12,j=Math.min(11,Math.floor(t));
+  const X=320+x*ratio;
+  const observed=curve(X,j)+(curve(X,j+1)-curve(X,j))*(t-j);
+  const u=x/o.width;
+  const flex=cam?cam.bow*Math.sin(Math.PI*u)+cam.curl*(1-t/6)*Math.exp(-u*9):0;
+  const bend=observed-(79+69*t)+flex;
+  return (y*H/o.height+bend)/ratio-y;
+  }
   const u=x/o.width,v=y/o.height;
   const curl=cam?cam.curl:0,bow=cam?cam.bow:0;
   const bend=(bow+3*(v-.5))*Math.sin(Math.PI*u)+(6+curl)*(1-2*v)*Math.exp(-u*9);
@@ -466,6 +548,7 @@ function windowPhoto(canvas,doc,index,plate,scale){
 }
 
 function renderPhotoMockup(canvas,doc,index,plate,scale=1,angle="front"){
+ if(angle==="paper")return ruledPhoto(canvas,doc,index,null,scale);
  if(angle==="real")return ruledPhoto(canvas,doc,index,plate,scale);
  if(angle==="window")return windowPhoto(canvas,doc,index,plate,scale);
  if(angle==="close"){
