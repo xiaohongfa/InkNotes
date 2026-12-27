@@ -1,0 +1,11 @@
+{
+  "name": "inknotes-offline",
+  "version": "1.13.0",
+  "private": true,
+  "scripts": {
+    "build": "python build.py",
+    "test": "node render-test.cjs && node curve-test.cjs && node ui-test.cjs"
+  },
+  "engines": {"node": ">=20"},
+  "devDependencies": {"@napi-rs/canvas": "1.2.1"}
+}

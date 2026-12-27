@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InkNotes · 英文笔迹工作室</title>
+<style>
+:root{color-scheme:light;--bg:#eae8e1;--panel:#faf9f5;--ink:#272a27;--muted:#777971;--accent:#506349;--border:#d9d9cf}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+header{padding:18px 26px;border-bottom:1px solid var(--border);display:flex;gap:12px;align-items:center;background:#f7f6ef}
+header h1{font:600 25px Georgia,serif;letter-spacing:-.8px;margin:0}header small{color:var(--muted)}main{display:grid;grid-template-columns:390px 1fr;min-height:calc(100vh - 65px)}
+aside{padding:20px;display:flex;flex-direction:column;gap:14px;background:var(--panel);border-right:1px solid var(--border)}
+label{display:block;font-size:13px;font-weight:600}.section{display:flex;align-items:center;justify-content:space-between;gap:6px}
+textarea{width:100%;height:240px;min-height:120px;resize:vertical;border-radius:10px;border:1px solid var(--border);background:#fffefb;padding:14px;font:14px/1.6 system-ui;color:#292c29}
+textarea:focus,input:focus,select:focus{outline:2px solid #a0af97;outline-offset:2px}
+button,select,input[type=number]{border-radius:7px;border:1px solid #c9cfc3;background:#fffefb;color:var(--ink);font:inherit;padding:8px}
+button{cursor:pointer;font-weight:600}button:hover{background:#e8ece4}button:disabled{opacity:.45;cursor:default}.primary{background:var(--accent);color:white;border-color:var(--accent);padding:12px}.primary:hover{background:#3e5039}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}.control{display:flex;flex-direction:column;gap:4px}.control select,.control input[type=number]{width:100%}
+input[type=range]{width:100%;accent-color:var(--accent)}.muted{font-size:12px;color:var(--muted)}.tag{font-size:12px;border:1px solid var(--border);border-radius:99px;padding:3px 8px;color:var(--accent)}
+.reader{padding:18px 24px 35px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:14px}.bar{display:flex;align-items:center;justify-content:space-between;width:min(100%,920px);gap:10px;flex-wrap:wrap}.actions{display:flex;gap:6px;flex-wrap:wrap}.page{width:min(100%,900px);box-shadow:0 8px 30px #292c2925;border:1px solid #d0ccc0}canvas{display:block;width:100%;height:auto}
+details{font-size:12px;color:var(--muted);border-top:1px solid var(--border);padding-top:12px}details p{margin:8px 0}#status{min-height:20px;font-size:12px;color:#476040;white-space:pre-wrap;overflow-wrap:anywhere}.warn{color:#94592e!important}
+@media(max-width:850px){main{display:block}aside{border-right:0;border-bottom:1px solid var(--border)}.reader{padding:14px 12px}header{padding:12px 16px}textarea{height:180px}}
+</style></head><body>
+<header><h1>InkNotes</h1><small>英文手写笔迹 · 本地离线生成</small><span class="tag">v1.13</span></header>
+<main><aside>
+<div class="section"><label for="input">原文 / English text</label><button id="sample">载入示例</button></div>
+<textarea id="input" spellcheck="false" placeholder="Paste English text here…"></textarea>
+<div class="section"><span id="count" class="muted"></span><label for="import" style="cursor:pointer;color:#506349">导入 TXT <input type="file" id="import" accept=".txt,text/plain" hidden></label></div>
+<div class="section"><label><input type="checkbox" id="autoCorrections"> 模拟写错后划掉重写</label></div>
+<div class="section"><label for="revisionStyle">手动修订线样式</label><select id="revisionStyle"><option value="single" selected>单笔划线</option><option value="double">双笔划线</option></select></div>
+<div class="section"><span class="muted" id="revcount">手动修订：0 处</span><div class="actions"><button id="strike">划掉选区</button><button id="clearrev">清除修订</button></div></div>
+<div class="grid">
+<div class="control"><label for="paper">纸张</label><select id="paper"><option value="notebook" selected>弧面暖白笔记纸</option><option value="warm">平面暖白纸</option><option value="gray">灰白横线纸</option><option value="white">亮白横线纸</option><option value="plain">纯白无横线</option></select></div>
+<div class="control"><label for="scale">导出分辨率</label><select id="scale"><option value="1">1086 × 1448</option><option value="2" selected>2172 × 2896</option><option value="3">3258 × 4344</option></select></div>
+<div class="control"><label for="size">字高 <span id="sizeval"></span></label><input id="size" type="range" min="19" max="35" step=".5" value="23.5"></div>
+<div class="control"><label for="line">行距 <span id="lineval"></span></label><input id="line" type="range" min="46" max="85" step="1" value="60"></div>
+<div class="control"><label for="pen">笔尖 <span id="penval"></span></label><input id="pen" type="range" min="1.5" max="3.8" step=".1" value="2.9"></div>
+<div class="control"><label for="slant">右倾 <span id="slantval"></span></label><input id="slant" type="range" min="0" max=".42" step=".01" value=".14"></div>
+<div class="control"><label for="variation">字形变化 <span id="variationval"></span></label><input id="variation" type="range" min="0" max="1.3" step=".05" value=".75"></div>
+<div class="control"><label for="seed">随机种子</label><input type="number" id="seed" min="0" max="4294967295" value="42"></div>
+</div>
+<div class="section"><label><input id="indent" type="checkbox" checked> 段首缩进</label><button id="random">新笔迹</button></div>
+<button id="generate" class="primary">生成笔记</button>
+<div id="status" role="status"></div>
+<details><summary>使用说明与范围</summary>
+<p>粘贴原文或导入 UTF-8 TXT，点击生成。英文、数字与常用标点采用逐笔路径；其他字符会以系统字体显示并提示。段首缩进与自动换行仅影响排版。逐页下载 PNG，或将全部 PNG、原文与排版核验清单打包成 ZIP。</p>
+<p>种子相同且参数相同即可复现。内容和配置只存在于本地浏览器内。生成图像是合成笔迹。需要展示实际修订时，选中文本并点击「划掉选区」，可选择单笔或双笔划线。清单会保留原文、修订范围和样式。编辑正文后修订选区会被清空。展示图采用纸页角度和环境光的合成排版，并标注为合成展示；原始 PNG 导出保持平面。三维纸页展示使用纸页曲面、针孔投影和法向光照计算。笔记长页按行距排版，默认每页 22 行。自动涂改会额外绘制划掉的误写，原文不变。窗边斜拍使用固定纸色，选择纯白无横线可隐藏横线。摄影图最高 2 倍分辨率。摄影预览可关闭，平面 PNG 和 ZIP 与当前预览分页一致。摄影风格展示使用独立的生成式空白笔记本资产；近景模式仅呈现纸页。</p>
+<p>按实际书写的笔轨、宽度与基线进行变化；参考合成图的外观。未训练或调用神经网络。渲染方式受 <a href="https://arxiv.org/abs/1308.0850">Graves 2013</a>、<a href="https://dsd.cs.brown.edu/">DSD (ECCV 2020)</a> 的笔轨表示启发。</p>
+</details>
+</aside>
+<section class="reader"><div class="bar"><div class="actions"><button id="prev" aria-label="上一页">←</button><button id="next" aria-label="下一页">→</button><span id="pageinfo" style="align-self:center;font-size:13px"></span></div><div class="actions"><button id="download">下载平面 PNG</button><button id="showcase">下载展示图</button><button id="photomockup">下载本页摄影图</button><button id="curvedbook">三维纸页展示</button><select id="photoangle" aria-label="摄影展示角度"><option value="real" selected>笔记长页 · 窄书脊</option><option value="window">窗边斜拍</option><option value="close">纸页近景</option><option value="angled">斜拍</option><option value="front">俯拍</option></select><button id="photozip">摄影 ZIP</button><button id="all">平面 ZIP</button><button id="manifest">核验清单</button></div></div>
+<label><input type="checkbox" id="photoPreview" checked> 摄影预览</label><label><input type="checkbox" id="varyCamera" checked> 笔记长页逐页变化</label><div class="page"><canvas id="preview" aria-label="生成的英文手写笔记预览"></canvas></div></section>
+</main>
+<script>
+/*__GLYPHS__*/
+/*__ENGINE__*/
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const PHOTO_BACKGROUND="/*__PAPER_PLATE__*/";
+const PHOTO_ANGLE="/*__PAPER_ANGLE__*/";
+const photoAssets={};
+function getPlate(angle){if(angle==="real")return Promise.resolve(null);return photoAssets[angle] ||= new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error("展示素材无法加载"));img.src=(angle==="angled"||angle==="window")?PHOTO_ANGLE:PHOTO_BACKGROUND})}
+const state={doc:null,index:0,busy:false,dirty:false,imported:null,revisions:[]};
+const rangeIds=["size","line","pen","slant","variation"];
+for(const id of rangeIds){const show=()=>$(id+"val").textContent=$(id).value;$(id).addEventListener("input",show);show()}
+function config(){return Object.fromEntries([...rangeIds,"seed","scale"].map(k=>[k,Number($(k).value)]).concat([["varyCamera",$("varyCamera").checked],["autoCorrections",$("autoCorrections").checked],["paper",$("paper").value],["indent",$("indent").checked?45:0],["revisions",state.revisions],["revisionStyle",$("revisionStyle").value||"single"]]))}
+function message(s,warning=false){$("status").textContent=s;$("status").className=warning?"warn":""}
+function revisionCount(){$("revcount").textContent="手动修订："+state.revisions.length+" 处"}
+function sourceText(){return state.imported!==null?state.imported:$("input").value}
+function sourceOffset(i){const source=sourceText();if(state.imported===null)return i;let pos=0,k=0;while(pos<source.length&&k<i){if(source[pos]==="\r"&&source[pos+1]==="\n")pos+=2;else pos++;k++}return pos}
+function clearRevisions(){state.revisions=[];revisionCount()}
+function count(){const t=$("input").value;$("count").textContent=Array.from(t).length+" 字符 · "+(t.trim()?t.trim().split(/\s+/).length:0)+" 词"}
+let viewId=0;
+function display(){
+ const {doc,index}=state,id=++viewId,angle=$("photoangle").value;
+ const preview=$("preview");
+ if(!$("photoPreview").checked)renderPage(preview,doc,index,1);
+ else getPlate(angle).then(plate=>{
+   if(id===viewId)renderPhotoMockup(preview,doc,index,plate,1,angle);
+ }).catch(e=>{if(id===viewId){renderPage(preview,doc,index,1);message(e.message,true)}});
+ $("pageinfo").textContent=(index+1)+" / "+doc.pages.length+" 页";$("prev").disabled=index===0;$("next").disabled=index===doc.pages.length-1;}
+$("varyCamera").onchange=()=>{
+ if(state.dirty||!state.doc)return generate();
+ state.doc.options.varyCamera=$("varyCamera").checked;
+ display();
+};
+$("photoPreview").onchange=()=>state.dirty?generate():display();
+$("photoangle").onchange=()=>{$("photoPreview").checked=true;generate()};
+function generate(){try{const source=sourceText();const cfg=config();
+
+
+ $("lineval").textContent=cfg.line;
+ state.doc=layout(source,cfg);state.dirty=false;state.index=0;display();const f=state.doc.fallback;message("原文逐字符核验通过 · "+state.doc.pages.length+" 页"+(state.revisions.length?" · "+state.revisions.length+" 处修订":"")+(f.length?"\n系统字体回退："+f.map(x=>JSON.stringify(x)).join(" "):""),!!f.length)}catch(e){message(e.message,true)}}
+function manifest(doc){return {version:"1.13",description:"Synthetic handwriting; original source included verbatim",options:doc.options,source:doc.source,revisions:doc.options.revisions,verified:doc.pages.map(p=>p.raw).join("")===doc.source,fallback:doc.fallback,renderedNonWhitespace:doc.rendered,pages:doc.pages.map((p,i)=>({page:i+1,source:p.raw,lines:p.lines.map(l=>l.raw),simulatedCorrections:p.lines.flatMap(l=>l.corrections||[]),renderedGraphemes:p.glyphs}))}}
+function save(blob,name){const a=document.createElement("a"),url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+function asPNG(canvas){return new Promise((res,rej)=>canvas.toBlob(b=>b?res(b):rej(Error("PNG 导出失败")),"image/png"))}
+const encoder=new TextEncoder(), CRC=new Uint32Array(256);
+for(let i=0;i<256;i++){let c=i;for(let j=0;j<8;j++)c=c&1?0xedb88320^(c>>>1):c>>>1;CRC[i]=c>>>0}
+function crc32(a){let c=0xffffffff;for(const b of a)c=CRC[(c^b)&255]^(c>>>8);return(c^0xffffffff)>>>0}
+function zip(entries){const sections=[],central=[];let offset=0,centralSize=0;for(const e of entries){const n=encoder.encode(e.name),b=e.data,crc=crc32(b);
+ const l=new Uint8Array(30+n.length),lv=new DataView(l.buffer);lv.setUint32(0,0x04034b50,true);lv.setUint16(4,20,true);lv.setUint16(6,0x800,true);lv.setUint32(14,crc,true);lv.setUint32(18,b.length,true);lv.setUint32(22,b.length,true);lv.setUint16(26,n.length,true);l.set(n,30);
+ const c=new Uint8Array(46+n.length),v=new DataView(c.buffer);v.setUint32(0,0x02014b50,true);v.setUint16(4,20,true);v.setUint16(6,20,true);v.setUint16(8,0x800,true);v.setUint32(16,crc,true);v.setUint32(20,b.length,true);v.setUint32(24,b.length,true);v.setUint16(28,n.length,true);v.setUint32(42,offset,true);c.set(n,46);sections.push(l,b);central.push(c);offset+=l.length+b.length;centralSize+=c.length;
+ if(offset+centralSize>0xffffffff||entries.length>65535)throw Error("ZIP 超出容量，请拆分原文或降低分辨率。");
+ }const end=new Uint8Array(22),ev=new DataView(end.buffer);ev.setUint32(0,0x06054b50,true);ev.setUint16(8,entries.length,true);ev.setUint16(10,entries.length,true);ev.setUint32(12,centralSize,true);ev.setUint32(16,offset,true);return new Blob([...sections,...central,end],{type:"application/zip"})}
+const filename=i=>"notes-"+String(i+1).padStart(3,"0")+".png";
+async function downloadPage(){if(state.dirty)generate();if(!state.doc||state.busy||state.dirty)return;try{const canvas=document.createElement("canvas");renderPage(canvas,state.doc,state.index);save(await asPNG(canvas),filename(state.index));canvas.width=1;canvas.height=1}catch(e){message(e.message,true)}}
+async function downloadAll(photo=false){if(state.dirty)generate();if(!state.doc||state.busy||state.dirty)return;state.busy=true;$("all").disabled=true;$("generate").disabled=true;try{const doc=state.doc, entries=[],angle=$("photoangle").value,plate=photo?await getPlate(angle):null;let canvas=document.createElement("canvas");for(let i=0;i<doc.pages.length;i++){message("正在导出 "+(i+1)+" / "+doc.pages.length);await new Promise(r=>setTimeout(r,0));if(photo){if(i){canvas.width=1;canvas.height=1;canvas=document.createElement("canvas")}renderPhotoMockup(canvas,doc,i,plate,Math.min(2,doc.options.scale),angle)}else renderPage(canvas,doc,i);entries.push({name:filename(i),data:new Uint8Array(await (await asPNG(canvas)).arrayBuffer())})}canvas.width=1;canvas.height=1;entries.push({name:"source.txt",data:encoder.encode(doc.source)},{name:"manifest.json",data:encoder.encode(JSON.stringify(photo?{...manifest(doc),photoAngle:angle}:manifest(doc),null,2))});save(zip(entries),photo?"inknotes-photos.zip":"inknotes.zip");message("导出完成 · "+doc.pages.length+" 张 PNG + 原文与核验清单")}catch(e){message(e.message,true)}finally{state.busy=false;$("all").disabled=false;$("generate").disabled=false}}
+$("input").addEventListener("input",()=>{state.imported=null;clearRevisions();state.dirty=true;count();message("原文已修改，点击生成更新预览。")});
+for(const id of [...rangeIds,"seed","scale","paper","indent","revisionStyle"])$(id).addEventListener("change",()=>{state.dirty=true;message("设置已修改，点击生成更新预览。")});$("sample").onclick=()=>{if(!state.busy){state.imported=null;clearRevisions();$("input").value=SAMPLE;count();generate()}};$("import").onchange=async()=>{const file=$("import").files[0];if(file&&!state.busy){state.imported=await file.text();clearRevisions();$("input").value=state.imported;count();generate()}};
+$("strike").onclick=()=>{if(state.busy)return;const el=$("input"),a=sourceOffset(el.selectionStart||0),b=sourceOffset(el.selectionEnd||0);if(a>=b){message("先在输入框选中你要划掉的文字。",true);return}state.revisions=normalizeRevisions([...state.revisions,{start:a,end:b}],sourceText());revisionCount();state.dirty=true;generate()};
+$("autoCorrections").onchange=()=>generate();
+$("clearrev").onclick=()=>{if(!state.busy){$("autoCorrections").checked=false;clearRevisions();state.dirty=true;generate()}};
+$("generate").onclick=generate;$("prev").onclick=()=>{if(state.index>0){state.index--;display()}};$("next").onclick=()=>{if(state.index<state.doc.pages.length-1){state.index++;display()}};
+$("showcase").onclick=async()=>{if(state.dirty)generate();if(!state.doc||state.busy||state.dirty)return;try{const canvas=document.createElement("canvas");renderShowcase(canvas,state.doc,state.index,Math.min(2,state.doc.options.scale));save(await asPNG(canvas),"inknotes-showcase-"+String(state.index+1).padStart(3,"0")+".png");canvas.width=1;canvas.height=1}catch(e){message(e.message,true)}};
+$("photomockup").onclick=async()=>{if(state.dirty)generate();if(!state.doc||state.busy||state.dirty)return;try{const doc=state.doc,i=state.index,canvas=document.createElement("canvas"),angle=$("photoangle").value||"close",plate=await getPlate(angle);renderPhotoMockup(canvas,doc,i,plate,Math.min(2,doc.options.scale),angle);save(await asPNG(canvas),"inknotes-photo-mockup-"+String(i+1).padStart(3,"0")+".png");canvas.width=1;canvas.height=1}catch(e){message(e.message,true)}};
+$("curvedbook").onclick=async()=>{if(state.dirty)generate();if(!state.doc||state.busy||state.dirty)return;try{const canvas=document.createElement("canvas");renderCurvedBook(canvas,state.doc,state.index,Math.min(2,state.doc.options.scale));save(await asPNG(canvas),"inknotes-3d-design-"+String(state.index+1).padStart(3,"0")+".png");canvas.width=1;canvas.height=1}catch(e){message(e.message,true)}};
+$("random").onclick=()=>{if(!state.busy){$("seed").value=Math.floor(Math.random()*4294967296);generate()}};$("download").onclick=downloadPage;$("all").onclick=()=>downloadAll();$("photozip").onclick=()=>downloadAll(true);
+$("manifest").onclick=()=>{if(state.dirty)generate();if(state.doc&&!state.dirty)save(new Blob([JSON.stringify(manifest(state.doc),null,2)],{type:"application/json"}),"manifest.json")};
+window.InkNotes.manifest=manifest;window.InkNotes.zip=zip;window.InkNotes.state=state;
+$("input").value=SAMPLE;count();generate();
+</script></body></html>

@@ -1,0 +1,10 @@
+node_modules/
+*.png
+!preview.png
+*.zip
+*.docx
+*.pdf
+*.log
+.env*
+.DS_Store
+__pycache__/
